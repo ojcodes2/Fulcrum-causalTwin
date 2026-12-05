@@ -1,0 +1,34 @@
+# Render blueprint for the Fulcrum engine.
+#
+# Only the API runs here; the dashboard is a static build on Vercel. The
+# container still serves the dashboard too, so hitting the Render URL
+# directly gives you a working app — useful for checking the backend in
+# isolation.
+
+services:
+  - type: web
+    name: fulcrum-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    # Fitted twins live in process memory, so this service cannot be
+    # scaled out without moving that cache into Redis or a shared volume.
+    numInstances: 1
+    envVars:
+      - key: FULCRUM_PRELOAD
+        value: "1"
+      - key: PORT
+        value: "10000"
+      # Keep BLAS from spawning a thread per core on a shared vCPU, where
+      # oversubscription costs more than the parallelism buys.
+      - key: OMP_NUM_THREADS
+        value: "2"
+      - key: OPENBLAS_NUM_THREADS
+        value: "2"
+      - key: MKL_NUM_THREADS
+        value: "2"
+      # Lock CORS to the dashboard once you know its URL. Defaults to "*".
+      # - key: FULCRUM_CORS_ORIGINS
+      #   value: "https://your-app.vercel.app"

@@ -28,6 +28,72 @@ app still works — it just builds on demand.
 
 ---
 
+## Split: dashboard on Vercel, engine on Render
+
+The dashboard is static files and the engine is a stateful Python service,
+so they can be hosted separately. Deploy the backend first — you need its
+URL to build the frontend.
+
+### 1. Backend on Render
+
+Render reads `render.yaml`:
+
+1. **New → Blueprint**, point it at this repository, apply.
+   Or **New → Web Service → Docker** and accept the defaults.
+2. Wait for the build. It takes 8–12 minutes: installing scipy and
+   scikit-learn dominates, plus about 4 minutes fitting the twins into
+   the image.
+3. Confirm it is alive:
+
+   ```bash
+   curl https://fulcrum-api.onrender.com/health
+   # {"status":"ok","built":["cloud","manufacturing","energy"]}
+   ```
+
+Hitting that URL in a browser also serves a fully working dashboard — the
+container still ships the frontend, which makes it easy to tell a backend
+problem apart from a frontend one.
+
+> **The free plan sleeps after 15 minutes idle.** The first request then
+> waits 30–60s for a container to start. The dashboard handles this: it
+> polls `/health` before doing anything and shows "Waking the engine…"
+> with a running count. Upgrade to a paid instance to remove the wait.
+
+### 2. Frontend on Vercel
+
+1. **Add New → Project**, import this repository.
+2. Leave the framework preset as **Other**. `vercel.json` already sets the
+   build command and output directory.
+3. Add an environment variable:
+
+   | name | value |
+   |---|---|
+   | `FULCRUM_API_BASE` | `https://fulcrum-api.onrender.com` |
+
+   Set it for Production, Preview and Development.
+4. Deploy.
+
+The build runs `scripts/build_web_config.js`, which writes
+`fulcrum/web/config.js` with that URL. Everything else is copied as-is.
+
+**If you forget the variable** the build still succeeds but the dashboard
+calls its own origin and every API request 404s. The build log prints a
+warning; the fix is to set the variable and redeploy.
+
+### 3. Lock down CORS (optional)
+
+The engine allows any origin by default, which is fine for a public
+read-only demo. To restrict it, set on Render:
+
+```
+FULCRUM_CORS_ORIGINS = https://your-app.vercel.app
+```
+
+Comma-separate multiple origins. Remember Vercel preview deployments get
+their own hostnames, so a wildcard is often more practical.
+
+---
+
 ## Hugging Face Spaces
 
 1. Create a Space: **New Space → SDK: Docker → Blank**. CPU basic (free,
@@ -95,13 +161,15 @@ state is per-instance.
 
 ## Configuration
 
-| variable | default | purpose |
-|---|---|---|
-| `PORT` | `7860` | listen port |
-| `FULCRUM_CACHE_DIR` | `.cache` | where fitted twins are read and written |
-| `FULCRUM_PRELOAD` | `1` | restore cached twins at startup; `0` to defer |
-| `FULCRUM_N` | `3000` | samples of history per twin |
-| `FULCRUM_SEED` | `1` | generator seed |
+| variable | where | default | purpose |
+|---|---|---|---|
+| `PORT` | backend | `7860` | listen port |
+| `FULCRUM_CACHE_DIR` | backend | `.cache` | where fitted twins are read and written |
+| `FULCRUM_PRELOAD` | backend | `1` | restore cached twins at startup; `0` to defer |
+| `FULCRUM_N` | backend | `3000` | samples of history per twin |
+| `FULCRUM_SEED` | backend | `1` | generator seed |
+| `FULCRUM_CORS_ORIGINS` | backend | `*` | comma-separated allowed origins |
+| `FULCRUM_API_BASE` | **frontend** | *(empty)* | absolute URL of the engine; empty means same-origin |
 
 `FULCRUM_N` and `FULCRUM_SEED` are part of the cache key, so changing
 either invalidates the baked twins and forces a rebuild on first use.

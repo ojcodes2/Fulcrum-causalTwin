@@ -34,6 +34,26 @@ async function boot() {
   stepsEl.innerHTML = STAGES
     .map((s, i) => `<div class="loader-step" data-i="${i}">${s}</div>`).join('');
 
+  // The engine may be asleep on a free tier; wait for it before anything
+  // else, and say so rather than showing a dead dashboard.
+  try {
+    await API.wake((secs) => {
+      $('#loader-stage').textContent = secs < 4
+        ? 'Reaching the engine…'
+        : `Waking the engine… ${secs}s (free tier cold start, up to a minute)`;
+    });
+  } catch (e) {
+    $('#loader-stage').innerHTML =
+      `<span style="color:var(--ember)">${esc(e.message)}</span>`;
+    const sub = $('#loader-sub');
+    if (sub) {
+      sub.textContent = API.base
+        ? `Engine expected at ${API.base}. Check it is running and that CORS allows this origin.`
+        : 'Check the server is running, then reload.';
+    }
+    return;
+  }
+
   let scenarios;
   try {
     scenarios = (await API.scenarios()).scenarios;
@@ -53,6 +73,9 @@ async function boot() {
     ['exogenous', '#8494a0'], ['actuator', '#8ca886'], ['sensor', '#9b9081'],
     ['event', '#d9a441'], ['state', '#a98ba5'], ['outcome', '#e0693a'],
   ].map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('');
+
+  const docs = $('#api-docs-link');
+  if (docs) docs.href = `${window.FULCRUM_API_RESOLVED || ''}/docs`;
 
   wireNav();
   wireControls();

@@ -61,8 +61,17 @@ app = FastAPI(
         "recommends the smallest effective fix."
     ),
 )
+# The dashboard is served from a different origin when the frontend is on
+# a static host and the engine is not, so cross-origin requests have to be
+# allowed. Defaults to "*" because this is a public read-only demo with no
+# cookies or credentials; set FULCRUM_CORS_ORIGINS to lock it down.
+_origins = [o.strip() for o in
+            os.environ.get("FULCRUM_CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
-    CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_origin_regex=None if _origins != ["*"] else None,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 

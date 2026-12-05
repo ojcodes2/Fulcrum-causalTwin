@@ -1,6 +1,9 @@
 /* Thin API wrapper. */
 window.API = (() => {
-  const base = '';
+  // Same-origin by default; set by config.js when the dashboard and the
+  // engine are deployed to different hosts.
+  const base = String(window.FULCRUM_API_BASE || '').replace(/\/+$/, '');
+  window.FULCRUM_API_RESOLVED = base || window.location.origin;
 
   /* Structure learning is CPU-bound Python holding the GIL, which can
    * briefly starve the server and drop a poll. Those failures are
@@ -38,7 +41,41 @@ window.API = (() => {
   const get = (p) => req(p);
   const post = (p, body) => req(p, { method: 'POST', body: JSON.stringify(body ?? {}) });
 
+  /** One attempt, no retry — used by the wake loop, which does its own. */
+  async function ping() {
+    const r = await fetch(`${base}/health`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }
+
   return {
+    base,
+    ping,
+
+    /** Wait for the engine to answer.
+     *
+     * Free hosting tiers suspend idle services, and the first request
+     * after that has to wait for a container to start — far longer than
+     * any sensible per-request retry. Rather than let the dashboard look
+     * broken, poll /health and report how long we have been waiting.
+     */
+    async wake(onWait, timeoutMs = 180000) {
+      const t0 = Date.now();
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await ping();
+        } catch (e) {
+          const waited = Date.now() - t0;
+          if (waited > timeoutMs) {
+            throw new Error(
+              `The engine did not respond within ${Math.round(timeoutMs / 1000)}s.`);
+          }
+          onWait?.(Math.round(waited / 1000), attempt);
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+    },
+
     scenarios: () => get('/scenarios'),
     build: (k) => post(`/twin/${k}/build`),
     status: (k) => get(`/twin/${k}/status`),
