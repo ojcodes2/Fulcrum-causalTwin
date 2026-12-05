@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fulcrum — find the smallest change that fixes the system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='34' fill='%23E0693A'/></svg>" />
+<script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+} }
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-inner">
+    <div class="loader-mark">Causal digital twin</div>
+    <div class="loader-title">Fulcrum<em>.</em></div>
+    <div class="loader-sub" id="loader-sub">
+      Learning the causal structure of a live system from its telemetry.
+    </div>
+    <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+    <div class="loader-stage" id="loader-stage">Connecting…</div>
+    <div class="loader-steps" id="loader-steps"></div>
+  </div>
+</div>
+
+<div id="app">
+  <header class="topbar">
+    <div class="wordmark">Fulcrum<span class="dot">.</span>
+      <small id="brand-sub">—</small>
+    </div>
+    <div class="scenario-switch" id="scenario-switch"></div>
+    <div class="topbar-stats">
+      <div class="tstat"><div class="v alert" id="hdr-risk">—</div><div class="k">risk now</div></div>
+      <div class="tstat"><div class="v" id="hdr-f1">—</div><div class="k">graph F1</div></div>
+      <div class="tstat"><div class="v" id="hdr-edges">—</div><div class="k">edges</div></div>
+    </div>
+  </header>
+
+  <div class="body-grid">
+    <nav class="side" id="side-nav">
+      <button data-view="overview" class="active">Overview</button>
+      <button data-view="structure">Structure</button>
+      <button data-view="evidence">Evidence</button>
+      <button data-view="diagnosis">Diagnosis</button>
+      <button data-view="intervention">Intervention</button>
+      <div class="side-note">
+        Structure is learned from observation,<br />then scored against the
+        generator's known graph.<br /><br />
+        <a href="/docs" target="_blank">API reference</a>
+      </div>
+    </nav>
+
+    <main class="content" id="content">
+
+      <!-- ══════════ OVERVIEW ══════════ -->
+      <section class="view active" id="view-overview">
+        <div class="eyebrow" id="ov-domain">—</div>
+        <h1 class="display" id="ov-title">—</h1>
+        <p class="lede" id="ov-desc">—</p>
+
+        <div class="stat-strip">
+          <div class="s"><div class="v ember" id="m-risk">—</div><div class="k">failing now</div><div class="n" id="m-risk-note">—</div></div>
+          <div class="s"><div class="v sage" id="m-ref">—</div><div class="k">healthy baseline</div><div class="n">quietest window</div></div>
+          <div class="s"><div class="v" id="m-edges">—</div><div class="k">causal edges</div><div class="n" id="m-edges-note">—</div></div>
+          <div class="s"><div class="v" id="m-f1">—</div><div class="k">recovered vs truth</div><div class="n" id="m-f1-note">—</div></div>
+        </div>
+
+        <div class="finding" id="ov-narrative">—</div>
+
+        <hr class="section-rule" />
+        <canvas class="chart" id="kpi-chart" height="250"></canvas>
+
+        <hr class="section-rule" />
+        <div class="grid split">
+          <div>
+            <div class="section-label">What makes this system hard</div>
+            <p class="note" id="ov-story">—</p>
+          </div>
+          <div>
+            <div class="section-label">Injected faults · ground truth</div>
+            <div id="ov-faults"></div>
+          </div>
+        </div>
+
+        <details class="diag">
+          <summary>Engine diagnostics</summary>
+          <div class="diag-body grid g2">
+            <div>
+              <div class="section-label">Stage timings</div><div id="diag-timings"></div>
+              <div class="section-label" style="margin-top:28px">Discovery</div><div id="diag-disc"></div>
+            </div>
+            <div>
+              <div class="section-label">Structure scorecard</div><div id="diag-score"></div>
+              <div class="section-label" style="margin-top:28px">Pipeline log</div><div id="diag-log"></div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- ══════════ STRUCTURE ══════════ -->
+      <section class="view wide" id="view-structure">
+        <div class="eyebrow">02 — Structure</div>
+        <h1 class="display">What causes <em>what</em></h1>
+        <p class="lede">
+          Learned from observation by four methods with complementary blind spots,
+          fused by noisy-OR across bootstrap resamples. Depth runs left to right
+          along the causal flow. Click any node to trace its path to the outcome.
+        </p>
+        <div style="height:26px"></div>
+        <div id="graph-stage">
+          <canvas id="graph-canvas"></canvas>
+          <div class="graph-legend" id="graph-legend"></div>
+          <div class="graph-controls">
+            <label>confidence ≥ <b id="conf-val">0.45</b></label>
+            <input type="range" id="conf-slider" min="0" max="1" step="0.05" value="0.45" />
+            <button class="btn ghost" id="btn-reset-cam" style="padding:6px 13px;font-size:11.5px">Reset</button>
+          </div>
+          <div class="node-card" id="node-card"></div>
+          <div class="graph-hint">drag · scroll · click</div>
+        </div>
+      </section>
+
+      <!-- ══════════ EVIDENCE ══════════ -->
+      <section class="view" id="view-evidence">
+        <div class="eyebrow">03 — Evidence</div>
+        <h1 class="display">Correlated, or <em>causal</em>?</h1>
+        <p class="lede">
+          Two numbers on one scale: how strongly a variable tracks the outcome,
+          and what actually happens when you intervene on it. Anything far from
+          the diagonal is where a correlation-driven model sends you to fix the
+          wrong thing.
+        </p>
+
+        <hr class="section-rule" />
+        <div class="grid split-wide">
+          <svg class="chart" id="scatter" height="430"></svg>
+          <div>
+            <div class="section-label">Traps</div>
+            <div id="traps"></div>
+          </div>
+        </div>
+
+        <hr class="section-rule" />
+        <div class="tbl-wrap"><table id="effects-table"></table></div>
+        <p class="note" style="margin-top:16px">
+          <b>overlap</b> is a positivity check — how much of a variable is already
+          determined by the very things we adjust for. Above ~0.93 there is no
+          natural experiment left in the data, so no effect is claimed.
+        </p>
+      </section>
+
+      <!-- ══════════ DIAGNOSIS ══════════ -->
+      <section class="view" id="view-diagnosis">
+        <div class="eyebrow">04 — Diagnosis</div>
+        <h1 class="display">Why it is failing <em>now</em></h1>
+        <div class="finding" id="rc-narrative" style="margin-bottom:8px">—</div>
+
+        <hr class="section-rule" />
+        <div class="grid split-wide">
+          <div>
+            <div class="section-label">Looks abnormal · is abnormal</div>
+            <svg class="chart" id="rc-scatter" height="430"></svg>
+            <p class="note" style="margin-top:14px">
+              Everything downstream of a fault looks wrong. Only the broken
+              component breaks its own equation — that is the vertical axis.
+            </p>
+          </div>
+          <div>
+            <div class="section-label">Against ground truth</div>
+            <div id="rc-truth"></div>
+          </div>
+        </div>
+
+        <hr class="section-rule" />
+        <div class="tbl-wrap"><table id="rc-table"></table></div>
+      </section>
+
+      <!-- ══════════ INTERVENTION ══════════ -->
+      <section class="view" id="view-intervention">
+        <div class="eyebrow">05 — Intervention</div>
+        <h1 class="display">The smallest thing that <em>works</em></h1>
+        <p class="lede">
+          Search for the least disruptive change that pulls the failure rate under
+          tolerance, or move the knobs yourself. Either way the twin is replayed
+          under <code>do()</code> over the same episode, holding every other
+          noise term as it was.
+        </p>
+
+        <hr class="section-rule" />
+        <div class="section-label">Minimal intervention search</div>
+        <div style="display:flex;gap:32px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">
+          <div style="flex:1;min-width:180px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:9px">
+              <span>tolerated failure rate</span><span class="mono" id="tol-val">10%</span></div>
+            <input type="range" id="tol-slider" min="0" max="40" step="1" value="10" style="width:100%" />
+          </div>
+          <div style="flex:1;min-width:180px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:9px">
+              <span>max simultaneous knobs</span><span class="mono" id="knobs-val">3</span></div>
+            <input type="range" id="knobs-slider" min="1" max="4" step="1" value="3" style="width:100%" />
+          </div>
+          <button class="btn" id="btn-recommend">Find minimal fix</button>
+        </div>
+        <div id="rec-results"></div>
+
+        <hr class="section-rule" />
+        <div class="section-label">Manual what-if</div>
+        <div class="grid split-wide">
+          <div>
+            <canvas class="chart" id="wi-chart" height="240"></canvas>
+            <div style="height:20px"></div>
+            <svg class="chart" id="wi-bars" height="300"></svg>
+          </div>
+          <div>
+            <div id="knobs"></div>
+            <button class="btn" id="btn-whatif" style="width:100%">Run what-if</button>
+            <div id="wi-result" style="margin-top:20px"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/charts.js"></script>
+<script type="module" src="/js/graph3d.js"></script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

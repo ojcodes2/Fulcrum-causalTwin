@@ -1,0 +1,20 @@
+# Runtime dependencies. Lower bounds only on the scientific stack so the
+# image picks up wheels for whatever Python the base image ships.
+numpy>=1.26,<3
+pandas>=2.0,<3
+scipy>=1.11,<2
+scikit-learn>=1.3,<2
+networkx>=3.0,<4
+statsmodels>=0.14
+joblib>=1.3
+
+# Optional discovery methods. The ensemble degrades gracefully without
+# them, but accuracy is meaningfully better with them present.
+causal-learn>=0.1.3
+lingam>=1.8
+
+# Service
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+requests>=2.31

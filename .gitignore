@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# fitted twins: rebuilt by scripts/prebuild_twins.py, baked into the image
+.cache/
+
+# local run artefacts
+demo_*.txt
+srv_*.txt
+ui_out.txt
+ui_err.txt
+*.log
