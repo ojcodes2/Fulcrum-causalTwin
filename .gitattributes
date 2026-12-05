@@ -1,0 +1,16 @@
+# Keep LF in the working tree everywhere. The image is built on Linux, and
+# CRLF leaking into the Dockerfile or any shell invocation is a classic
+# source of "works locally, fails in the build" errors.
+* text=auto eol=lf
+
+Dockerfile text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+
+*.joblib binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
